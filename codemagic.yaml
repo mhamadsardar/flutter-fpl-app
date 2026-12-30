@@ -8,6 +8,37 @@ workflows:
       xcode: latest
       cocoapods: default
     scripts:
+      - name: Generate missing app icons
+        script: |
+          python3 - <<'PY'
+          import os, struct, zlib
+          def png(path, size):
+              os.makedirs(os.path.dirname(path), exist_ok=True)
+              raw = b''.join(b'\x00' + b'\x00\x64\x00\xff' * size for _ in range(size))
+              def chunk(t, d):
+                  c = struct.pack('>I', len(d)) + t + d
+                  return c + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+              data = b'\x89PNG\r\n\x1a\n'
+              data += chunk(b'IHDR', struct.pack('>IIBBBBB', size, size, 8, 6, 0, 0, 0))
+              data += chunk(b'IDAT', zlib.compress(raw))
+              data += chunk(b'IEND', b'')
+              open(path, 'wb').write(data)
+          import json, glob
+          for cj in glob.glob('ios/**/*.json', recursive=True):
+              try:
+                  spec = json.load(open(cj))
+              except Exception:
+                  continue
+              for img in spec.get('images', []):
+                  name = img.get('filename')
+                  if name:
+                      scale = int(img.get('scale', '1x').replace('x', ''))
+                      size = int(float(img.get('size', '20x20').split('x')[0]) * scale)
+                      p = os.path.join(os.path.dirname(cj), name)
+                      if not os.path.exists(p):
+                          png(p, size)
+          print('icons ready')
+          PY
       - name: Get Flutter packages
         script: flutter pub get
       - name: Build iOS app (no code signing)
