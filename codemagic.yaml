@@ -41,7 +41,22 @@ workflows:
           PY
       - name: Get Flutter packages
         script: flutter pub get
+      - name: Disable code signing in Xcode project
+        script: |
+          python3 - <<'PY'
+          p = 'ios/Runner.xcodeproj/project.pbxproj'
+          s = open(p).read()
+          s = s.replace('CODE_SIGN_STYLE = Automatic;', 'CODE_SIGN_STYLE = Manual;\n\t\t\t\tCODE_SIGNING_ALLOWED = NO;\n\t\t\t\tCODE_SIGNING_REQUIRED = NO;\n\t\t\t\tCODE_SIGN_IDENTITY = "";')
+          open(p, 'w').write(s)
+          print('signing disabled')
+          PY
       - name: Build iOS app (no code signing)
         script: flutter build ios --release --no-codesign
+      - name: Package unsigned IPA
+        script: |
+          mkdir -p Payload
+          cp -r build/ios/iphoneos/Runner.app Payload/
+          zip -r flutter-fpl-app-unsigned.ipa Payload
     artifacts:
+      - flutter-fpl-app-unsigned.ipa
       - build/ios/iphoneos/*.app
