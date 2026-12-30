@@ -5,18 +5,24 @@
 // the app ships assets/snapshot.json (real data saved at build time) and
 // always shows the data date/time. On Android/iOS builds live fetch works.
 import 'dart:convert';
-// ignore: deprecated_member_use, avoid_web_libraries_in_flutter
-import 'dart:html' as html;
 
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:http/http.dart' as http;
 
 import 'models.dart';
 
 class DataService {
   static const api = 'https://fantasy.premierleague.com/api';
 
-  Future<String> _get(String url) =>
-      html.HttpRequest.getString(url).timeout(const Duration(seconds: 12));
+  Future<String> _get(String url) async {
+    final response = await http
+        .get(Uri.parse(url))
+        .timeout(const Duration(seconds: 12));
+    if (response.statusCode != 200) {
+      throw Exception('HTTP ${response.statusCode}');
+    }
+    return response.body;
+  }
 
   /// Load snapshot immediately, then try live and return live if it works.
   Future<FplData> loadSnapshot() async {
